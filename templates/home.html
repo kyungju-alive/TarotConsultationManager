@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark"> 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>상담 일지</title> 
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔮</text></svg>">
+    <link 
+      rel="stylesheet" 
+      href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css"
+    >
+        <!-- Modern font: Inter + Noto Sans KR -->
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        html { scroll-behavior: smooth; }
+        body { padding: 0.5rem; }
+
+        /* --- Modern design tokens & base styles --- */
+        :root {
+            --font-sans: 'Inter', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+            --bg: #0f1720;
+            --card: #0b1220;
+            --muted: #26303a;
+            --muted-border-color: rgba(255,255,255,0.04);
+            --muted-text: #c8d1d9;
+            --primary: #7c3aed;
+            --primary-contrast: #ffffff;
+            --focus: rgba(124,58,237,0.16);
+            --container-max-width: 980px;
+            /* 권장1 - 버튼 색상 팔레트 (저장: 보라, 엑셀: 녹색) */
+            --save-bg: #7c3aed;
+            --save-bg-hover: #6b21d6;
+            --save-bg-active: #5a1fc1;
+            --excel-bg: #10b981;
+            --excel-bg-hover: #059669;
+            --excel-bg-active: #047857;
+            --btn-text: #ffffff;
+            --btn-disabled-text: #9aa3b0;
+        }
+
+        html, body {
+            background-color: var(--bg);
+            color: var(--muted-text);
+            font-family: var(--font-sans);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            line-height: 1.4;
+        }
+
+        .container { max-width: var(--container-max-width); margin: 0 auto; padding: 1rem; }
+
+        /* Buttons (modern) */
+        .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-radius: 10px; font-weight: 600; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; border: 1px solid transparent; }
+        .btn-primary { background: var(--primary); color: var(--primary-contrast); box-shadow: 0 10px 30px rgba(124,58,237,0.12); }
+        .btn-secondary { background: transparent; color: var(--muted-text); border: 1px solid var(--muted-border-color); }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:active { transform: translateY(0); box-shadow: none; }
+
+    /* Save / Excel specific button styles (권장1) */
+    .btn-save { background: var(--save-bg); color: var(--btn-text); border: 1px solid rgba(0,0,0,0.06); box-shadow: 0 10px 30px rgba(124,58,237,0.12); }
+    .btn-save:hover { background: var(--save-bg-hover); transform: translateY(-2px); }
+    .btn-save:active { background: var(--save-bg-active); transform: translateY(0); }
+    .btn-save[disabled], .btn-save[aria-disabled="true"] { background: rgba(124,58,237,0.14); color: var(--btn-disabled-text); cursor: not-allowed; box-shadow: none; }
+
+    .btn-excel { background: var(--excel-bg); color: var(--btn-text); border: 1px solid rgba(0,0,0,0.06); box-shadow: 0 10px 30px rgba(16,185,129,0.08); }
+    .btn-excel:hover { background: var(--excel-bg-hover); transform: translateY(-2px); }
+    .btn-excel:active { background: var(--excel-bg-active); transform: translateY(0); }
+
+        /* Inputs */
+        input, textarea, select { background: var(--card); border: 1px solid var(--muted-border-color); padding: .6rem .75rem; border-radius: 8px; color: var(--muted-text); }
+        input:focus, textarea:focus, select:focus { outline: none; box-shadow: 0 0 0 6px var(--focus); border-color: rgba(124,58,237,0.6); }
+
+        /* Label-like buttons (topics/time) tweaks */
+        div[role="group"] > label { border-radius: 999px; padding: .45rem .9rem; border:1px solid var(--muted-border-color); background: var(--muted); color: var(--muted-text); transition: all .12s; }
+        div[role="group"] > label:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(2,6,23,0.6); }
+        div[role="group"] > label:has(input[type="checkbox"]:checked),
+        div[role="group"] > label:has(input[type="radio"]:checked) { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); color: #fff; border-color: rgba(124,58,237,0.6); }
+
+        /* Accessible focus for label buttons */
+        div[role="group"] > label:focus-within { box-shadow: 0 0 0 6px var(--focus); }
+        article:hover { border-color: var(--pico-primary-hover); }
+        article p { margin-bottom: 0.5rem; }
+        
+        .log-content {
+            white-space: pre-wrap; 
+            max-height: 120px; overflow-y: auto;
+            background: var(--pico-card-background-color); 
+            padding: 0.5rem; border-radius: var(--pico-border-radius);
+            font-size: 0.9rem;
+        }
+
+        /* --- '진짜' 버튼형 CSS 시작 --- */
+        fieldset { border: none; padding: 0; }
+        div[role="group"] {
+            display: flex; flex-wrap: wrap; gap: 0.5rem;
+        }
+        div[role="group"] input[type="checkbox"],
+        div[role="group"] input[type="radio"] {
+            opacity: 0; width: 0; height: 0; position: absolute; pointer-events: none;
+        }
+
+        /* ⭐️ 2. (변경!) '비활성화' 버튼 (솔리드 회색) - 비활성 상태에서도 버튼처럼 보이도록 테두리/그림자/호버 추가 */
+        div[role="group"] > label { 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            margin: 0;
+            padding: 0.5rem 1rem;
+            border: var(--pico-border-width) solid var(--pico-muted-border-color); /* 눈에 보이는 테두리 유지 */
+            border-radius: var(--pico-border-radius);
+            background-color: var(--pico-muted-background-color); /* 솔리드 회색 배경 */
+            color: var(--pico-muted-color); /* 회색 글자(주목도는 낮음) */
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: transform 0.06s, box-shadow 0.12s, background-color 0.12s;
+            line-height: 1.1;
+            box-shadow: 0 1px 0 rgba(0,0,0,0.06) inset; /* 살짝 눌린 느낌을 주어 버튼성 강조 */
+        }
+
+        /* 비활성(미선택) 상태에서도 마우스 올리면 미세한 강조가 들어갑니다 */
+        div[role="group"] > label:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+        }
+        
+        /* ⭐️ 2. (변경!) '활성화' 버튼 (밝은 회색) */
+        div[role="group"] > label:has(input[type="checkbox"]:checked),
+        div[role="group"] > label:has(input[type="radio"]:checked) {
+            background-color: var(--pico-secondary); 
+            color: var(--pico-secondary-inverse); 
+        }
+        
+        .other-topic-grid {
+            display: grid; grid-template-columns: auto 1fr; 
+            gap: 0.5rem; align-items: center; width: 100%;
+        }
+        .other-topic-grid label {
+            display: flex; align-items: center; padding: 0;
+            border: none; color: var(--pico-form-element-label-color);
+            background: transparent; font-size: 1rem;
+            cursor: default;
+        }
+        .other-topic-grid input[type="checkbox"] {
+            opacity: 1;
+            width: auto;
+            height: auto;
+            position: static;
+            pointer-events: auto;
+            margin-right: 0.5rem;
+        }
+        /* --- '진짜' 버튼형 CSS 끝 --- */
+
+        /* 모바일 '리스트 우선' 배치 CSS */
+        @media (max-width: 768px) {
+            .main-grid { flex-direction: column-reverse; }
+        }
+        
+        /* '필수 항목' (*) CSS (v11.2에서 삭제됨) */
+        
+        /* Flash 메시지 CSS */
+        .flashes { list-style: none; margin: 0; padding: 0; }
+        .flashes li {
+            padding: 1rem; margin-bottom: 1rem;
+            border-radius: var(--pico-border-radius);
+            color: var(--pico-primary-inverse);
+            background-color: var(--pico-primary);
+        }
+        .flashes li.success { background-color: var(--pico-success-background); border-left: 5px solid var(--pico-success); color: var(--pico-success-color); }
+        .flashes li.secondary { background-color: var(--pico-secondary-background); border-left: 5px solid var(--pico-secondary); color: var(--pico-secondary-color); }
+        .flashes li.error { background-color: var(--pico-error-background); border-left: 5px solid var(--pico-error); color: var(--pico-error-color); }
+
+        /* '바로가기' 링크 스타일 (밑줄, 색상 통일) */
+        .quick-jump-link {
+            font-size: 0.9rem;
+            margin: 0;
+            color: var(--pico-secondary-color); 
+            text-decoration: underline;
+            transition: color 0.2s;
+        }
+        .quick-jump-link:hover {
+            color: var(--pico-primary-color); 
+        }
+
+        /* ⭐️ 1. (NEW!) '저장하기', '엑셀' 버튼 글자 어둡게 (Specificity 수정) */
+        [data-theme="dark"] button[type="submit"].secondary,
+        [data-theme="dark"] a[role="button"].secondary {
+            color: var(--pico-primary-inverse); /* (어두운 글자색, 예: #11191f) */
+            background-color: var(--pico-secondary); /* (밝은 회색 배경) */
+            border-color: var(--pico-secondary);
+        }
+        /* (NEW!) 마우스 올렸을 때도 어두운 글씨 유지 */
+        [data-theme="dark"] button[type="submit"].secondary:hover,
+        [data-theme="dark"] a[role="button"].secondary:hover {
+            color: var(--pico-primary-inverse);
+            background-color: var(--pico-secondary-hover);
+            border-color: var(--pico-secondary-hover);
+        }
+        /* 재사용 가능한 클래스: 글자색만 어둡게 변경 (배경/테두리 유지) */
+        .btn-dark-text {
+            color: #111 !important;
+        }
+        /* 메시지 배경 제거: 단순 텍스트로 표시할 때 사용
+           기존에 <kbd> 태그가 적용되어 있던 일부 안내문을
+           배경 없이 순수 텍스트로 보이게 하기 위한 클래스입니다. */
+        .plain-message {
+            background: transparent !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            border: none !important;
+            color: inherit !important;
+            font-family: inherit;
+        }
+    </style>
+</head>
+<body id="page-top">
+    <main class="container">
+        
+        <article style="background-color: var(--pico-muted-background-color); border-bottom: 3px solid var(--pico-muted-border-color);">
+            <header style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0;">🔮 <strong>상담사님 환영합니다!</strong> <small>(총 {{ total_count }}건)</small></h3>
+                <a href="#list-section" class="quick-jump-link">
+                    리스트로 ↓
+                </a>
+            </header>
+            <p style="margin: 0; font-size: 1rem; font-style: italic; color: var(--muted-text);">
+                "{{ random_quote }}"
+            </p>
+        </article>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <ul class="flashes">
+            {% for category, message in messages %}
+              <li class="{{ category }}">{{ message }}</li>
+            {% endfor %}
+            </ul>
+          {% endif %}
+        {% endwith %}
+
+        <div class="grid main-grid">
+
+            <div>
+                <article>
+                    <header style="display: flex; justify-content: space-between; align-items: center;">
+                        <strong style="margin: 0;">새 일지 저장하기</strong>
+                        <a href="#list-section" class="quick-jump-link">
+                            리스트로 ↓
+                        </a>
+                    </header>
+                    
+                    <form action="/submit" method="POST" autocomplete="off">
+                        
+                        <div class="grid">
+                            <label>
+                                상담자 이름
+                                <input type="text" id="name" name="name" placeholder="예: 김OO" required>
+                            </label>
+                            <label for="phone">
+                                핸드폰 뒷번호
+                                <input type="tel" id="phone" name="phone" placeholder="예: 1234" 
+                                       pattern="[0-9]{4}" title="숫자 4자리를 입력하세요 (예: 1234)">
+                            </label>
+                        </div>
+                        
+                        <label>
+                            상담 날짜 & 시간
+                            <input type="datetime-local" id="consult_datetime" name="consult_datetime" 
+                                   value="{{ today_datetime }}" required>
+                        </label>
+
+                        <fieldset>
+                            <legend>* 상담 주제 (중복 선택 가능)</legend>
+                            <div role="group">
+                                <label>
+                                    <input type="checkbox" name="topic" value="연애">
+                                    연애
+                                </label>
+                                <label>
+                                    <input type="checkbox" name="topic" value="금전">
+                                    금전
+                                </label>
+                                <label>
+                                    <input type="checkbox" name="topic" value="진로">
+                                    진로
+                                </label>
+                                <label>
+                                    <input type="checkbox" name="topic" value="이사">
+                                    이사
+                                </label>
+                                <label>
+                                    <input type="checkbox" name="topic" value="건강">
+                                    건강
+                                </label>
+                            </div>
+                            <div class="other-topic-grid">
+                                <label>
+                                    <input type="checkbox" name="topic" value="기타">
+                                    기타:
+                                </label>
+                                <input type="text" name="topic_other" placeholder="기타 주제 직접 입력...">
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>* 상담 시간</legend>
+                            <div role="group">
+                                <label>
+                                    <input type="radio" name="consult_time" value="15분 이내">
+                                    15분 이내
+                                </label>
+                                <label>
+                                    <input type="radio" name="consult_time" value="30분 상담">
+                                    30분 상담
+                                </label>
+                                <label>
+                                    <input type="radio" name="consult_time" value="1시간 상담">
+                                    1시간 상담
+                                </label>
+                                <label>
+                                    <input type="radio" name="consult_time" value="1시간 이상">
+                                    1시간 이상
+                                </label>
+                            </div>
+                        </fieldset>
+                        
+                        <label for="content">상담 내용 (질문)</label>
+                        <textarea id="content" name="content" placeholder="예: 2026년 신년 운세 관련" rows="3"></textarea>
+                        
+                        <label for="cards">카드 결과 (요약)</label>
+                        <textarea id="cards" name="cards" placeholder="예: 3.여황제(정), 16.탑(역)..." rows="3"></textarea>
+                        
+                        <button type="submit" class="btn btn-save" style="width: 100%;">저장하기 🗄️</button>
+                    </form>
+                    
+                    {% if topic_stats %}
+                        <article style="margin-top: 1rem;">
+                            <header><strong>📊 상담 주제 통계 (전체)</strong></header>
+                            <ul>
+                                {% for topic, count in topic_stats.items() %}
+                                    <li>
+                                        {{ topic }}: <strong>{{ count }}</strong> 건
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </article>
+                    {% endif %}
+                </article>
+            </div>
+
+            <div>
+                <article id="list-section">
+                    <header>
+                        {% if search_query %}
+                            <strong>🔎 '{{ search_query }}' 검색 결과 (총 {{ logs|length }}건)</strong>
+                        {% else %}
+                            <strong>🔎 전체 상담 리스트 (총 {{ logs|length }}건)</strong>
+                        {% endif %}
+                    </header>
+                    
+                    <form action="/" method="GET" class="grid">
+                        <input type="search" id="search_query" name="search_query" 
+                               placeholder="이름, 폰번호, 상담주제로 검색..." 
+                               value="{{ search_query }}">
+                        
+                        {% if search_query %}
+                            <a href="{{ url_for('home') }}" role="button" class="secondary">전체 목록</a>
+                        {% endif %}
+                    </form>
+
+                    {% if stats %}
+                        <article data-theme="dark" style="background: var(--pico-primary-background); margin-top: 1rem;">
+                            <header>
+                                <strong>'{{ stats.query }}' 님 (또는 관련) 통계</strong>
+                            </header>
+                            <div class="grid">
+                                <div>
+                                    <small>검색된 총 상담 횟수</small>
+                                    <h3 style="margin: 0;">{{ stats.total }} 회</h3>
+                                </div>
+                                <div>
+                                    <small>검색된 최근 상담일</small>
+                                    <h3 style="margin: 0;">{{ stats.recent }}</h3>
+                                </div>
+                            </div>
+                        </article>
+                    {% endif %}
+
+                    <div style="max-height: 60vh; overflow-y: auto; padding: 0 0.5rem; margin-top: 1rem;">
+                        {% for log in logs %}
+                            <article style="margin-bottom: 1rem;">
+                                <header>
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <strong style="font-size: 1.1rem;">
+                                            {{ log.ConsultDateTime }} 
+                                            <small>({{ log.ConsultTime }})</small>
+                                        </strong>
+                                        <div class="grid" style="margin-bottom: 0;">
+                                            <a href="{{ url_for('edit_log', log_id=log.index) }}" 
+                                               role="button" class="outline"
+                                               style="--pico-font-size: 0.8rem; padding: 0.15rem 0.4rem; margin: 0;">
+                                                ✏️
+                                            </a>
+                                            <form action="{{ url_for('delete_log', log_id=log.index, search_query=search_query, page=pagination.page if pagination else 1) }}" method="POST" 
+                                                  onsubmit="return confirm('정말 삭제하시겠습니까?');"
+                                                  style="margin-bottom: 0;">
+                                                <button type="submit" class="secondary outline" 
+                                                        style="--pico-font-size: 0.8rem; padding: 0.15rem 0.4rem; margin: 0;">
+                                                    🗑️
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </header>
+                                
+                                <strong>상담자:</strong>
+                                <p>
+                                    <a href="{{ url_for('home', search_query=log.Name) }}" 
+                                       title="{{ log.Name }}님 기록 모아보기"
+                                       style="font-weight: bold;">
+                                        {{ log.Name }} ({{ log.PhoneLast4 }})
+                                    </a>
+                                </p>
+                                <strong>상담 주제:</strong>
+                                <p class="log-content">
+                                    {% for topic in log.Topic.split(', ') %}{% if topic %}<kbd>{{ topic }}</kbd> {% endif %}{% endfor %}
+                                    {% if log.Topic_Other %}(기타: {{ log.Topic_Other }}){% endif %}
+                                    {% if not log.Topic and not log.Topic_Other %}주제 없음{% endif %}
+                                </p>
+                                <strong>상담 내용:</strong>
+                                <p class="log-content">{{ log.Content if log.Content else '내용 없음' }}</p>
+                                <strong>카드 결과:</strong>
+                                <p class="log-content">{{ log.Cards if log.Cards else '카드 없음' }}</p>
+                            </article>
+                        {% else %}
+                            <article>
+                                <p style="text-align: center;">
+                                    {% if search_query %}
+                                        <kbd>'{{ search_query }}'에 대한 검색 결과가 없습니다.</kbd>
+                                    {% else %}
+                                                <span class="plain-message">표시할 상담 일지가 없습니다. (첫 일지를 저장해보세요!)</span>
+                                    {% endif %}
+                                </p>
+                            </article>
+                        {% endfor %}
+                    </div>
+                    
+                    {% if pagination and pagination.total_pages > 1 %}
+                        <nav aria-label="pagination">
+                            <ul>
+                                {% if pagination.has_prev %}
+                                    <li>
+                                        <a href="{{ url_for('home', page=pagination.page - 1, search_query=search_query) }}" 
+                                           class="secondary outline">
+                                            &larr; 이전
+                                        </a>
+                                    </li>
+                                {% else %}
+                                    <li><a class="secondary outline" disabled>&larr; 이전</a></li>
+                                {% endif %}
+                                
+                                <li>
+                                    <a role="button" class="contrast" disabled>
+                                        {{ pagination.page }} / {{ pagination.total_pages }}
+                                    </a>
+                                </li>
+                                
+                                {% if pagination.has_next %}
+                                    <li>
+                                        <a href="{{ url_for('home', page=pagination.page + 1, search_query=search_query) }}"
+                                           class="secondary outline">
+                                            다음 &rarr;
+                                        </a>
+                                    </li>
+                                {% else %}
+                                    <li><a class="secondary outline" disabled>다음 &rarr;</a></li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    {% endif %}
+
+                    <footer style="margin-top: 1rem;">
+                        <a href="/download" role="button" class="btn btn-excel" style="width: 100%;">
+                            현재 리스트 '전체'를 엑셀(.xlsx)로 받기
+                        </a>
+                    </footer>
+                </article>
+            </div>
+
+        </div> <footer style="text-align: center; margin-top: 2rem;">
+            <a href="#page-top" class="quick-jump-link">맨 위로 ↑</a>
+        </footer>
+    </main>
+</body>
+</html>

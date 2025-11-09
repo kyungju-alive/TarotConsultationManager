@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark"> 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔮 일지 수정하기</title>
+    <link 
+      rel="stylesheet" 
+      href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css"
+    >
+        <!-- Modern font: Inter + Noto Sans KR -->
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { padding: 1rem; }
+
+        /* --- Modern design tokens & base styles --- */
+        :root {
+            --font-sans: 'Inter', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+            --bg: #0f1720;
+            --card: #0b1220;
+            --muted: #26303a;
+            --muted-border-color: rgba(255,255,255,0.04);
+            --muted-text: #c8d1d9;
+            --primary: #7c3aed;
+            --primary-contrast: #ffffff;
+            --focus: rgba(124,58,237,0.16);
+            --container-max-width: 980px;
+            /* 권장1 - 버튼 색상 팔레트 (저장: 보라, 엑셀: 녹색) */
+            --save-bg: #7c3aed;
+            --save-bg-hover: #6b21d6;
+            --save-bg-active: #5a1fc1;
+            --excel-bg: #10b981;
+            --excel-bg-hover: #059669;
+            --excel-bg-active: #047857;
+            --btn-text: #ffffff;
+            --btn-disabled-text: #9aa3b0;
+        }
+
+        html, body {
+            background-color: var(--bg);
+            color: var(--muted-text);
+            font-family: var(--font-sans);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            line-height: 1.4;
+        }
+
+        .container { max-width: var(--container-max-width); margin: 0 auto; padding: 1rem; }
+
+        /* Buttons (modern) */
+        .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-radius: 10px; font-weight: 600; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; border: 1px solid transparent; }
+        .btn-primary { background: var(--primary); color: var(--primary-contrast); box-shadow: 0 10px 30px rgba(124,58,237,0.12); }
+        .btn-secondary { background: transparent; color: var(--muted-text); border: 1px solid var(--muted-border-color); }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:active { transform: translateY(0); box-shadow: none; }
+
+        /* Inputs */
+        input, textarea, select { background: var(--card); border: 1px solid var(--muted-border-color); padding: .6rem .75rem; border-radius: 8px; color: var(--muted-text); }
+        input:focus, textarea:focus, select:focus { outline: none; box-shadow: 0 0 0 6px var(--focus); border-color: rgba(124,58,237,0.6); }
+
+        /* Label-like buttons (topics/time) tweaks */
+        div[role="group"] > label { border-radius: 999px; padding: .45rem .9rem; border:1px solid var(--muted-border-color); background: var(--muted); color: var(--muted-text); transition: all .12s; }
+        div[role="group"] > label:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(2,6,23,0.6); }
+        div[role="group"] > label:has(input[type="checkbox"]:checked),
+        div[role="group"] > label:has(input[type="radio"]:checked) { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); color: #fff; border-color: rgba(124,58,237,0.6); }
+
+        /* Accessible focus for label buttons */
+        div[role="group"] > label:focus-within { box-shadow: 0 0 0 6px var(--focus); }
+
+    /* Save / Excel specific button styles (권장1) */
+    .btn-save { background: var(--save-bg); color: var(--btn-text); border: 1px solid rgba(0,0,0,0.06); box-shadow: 0 10px 30px rgba(124,58,237,0.12); }
+    .btn-save:hover { background: var(--save-bg-hover); transform: translateY(-2px); }
+    .btn-save:active { background: var(--save-bg-active); transform: translateY(0); }
+    .btn-save[disabled], .btn-save[aria-disabled="true"] { background: rgba(124,58,237,0.14); color: var(--btn-disabled-text); cursor: not-allowed; box-shadow: none; }
+
+    .btn-excel { background: var(--excel-bg); color: var(--btn-text); border: 1px solid rgba(0,0,0,0.06); box-shadow: 0 10px 30px rgba(16,185,129,0.08); }
+    .btn-excel:hover { background: var(--excel-bg-hover); transform: translateY(-2px); }
+    .btn-excel:active { background: var(--excel-bg-active); transform: translateY(0); }
+
+        
+        /* --- '진짜' 버튼형 CSS 시작 --- */
+        fieldset { border: none; padding: 0; }
+        div[role="group"] {
+            display: flex; flex-wrap: wrap; gap: 0.5rem;
+        }
+        div[role="group"] input[type="checkbox"],
+        div[role="group"] input[type="radio"] {
+            opacity: 0; width: 0; height: 0; position: absolute; pointer-events: none;
+        }
+
+        /* ⭐️ 2. (변경!) '비활성화' 버튼 (솔리드 회색) - 비활성 상태에서도 버튼처럼 보이도록 테두리/그림자/호버 추가 */
+        div[role="group"] > label { 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            margin: 0;
+            padding: 0.5rem 1rem;
+            border: var(--pico-border-width) solid var(--pico-muted-border-color); /* 눈에 보이는 테두리 유지 */
+            border-radius: var(--pico-border-radius);
+            background-color: var(--pico-muted-background-color); /* 솔리드 회색 배경 */
+            color: var(--pico-muted-color); /* 회색 글자(주목도는 낮음) */
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: transform 0.06s, box-shadow 0.12s, background-color 0.12s;
+            line-height: 1.1;
+            box-shadow: 0 1px 0 rgba(0,0,0,0.06) inset; /* 살짝 눌린 느낌을 주어 버튼성 강조 */
+        }
+
+        /* 비활성(미선택) 상태에서도 마우스 올리면 미세한 강조가 들어갑니다 */
+        div[role="group"] > label:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+        }
+        
+        /* ⭐️ 2. (변경!) '활성화' 버튼 (밝은 회색) */
+        div[role="group"] > label:has(input[type="checkbox"]:checked),
+        div[role="group"] > label:has(input[type="radio"]:checked) {
+            background-color: var(--pico-secondary); 
+            color: var(--pico-secondary-inverse); 
+        }
+        
+        .other-topic-grid {
+            display: grid; grid-template-columns: auto 1fr; 
+            gap: 0.5rem; align-items: center; width: 100%;
+        }
+        .other-topic-grid label {
+            display: flex; align-items: center; padding: 0;
+            border: none; color: var(--pico-form-element-label-color);
+            background: transparent; font-size: 1rem;
+            cursor: default;
+        }
+        .other-topic-grid input[type="checkbox"] {
+            opacity: 1;
+            width: auto;
+            height: auto;
+            position: static;
+            pointer-events: auto;
+            margin-right: 0.5rem;
+        }
+        /* --- '진짜' 버튼형 CSS 끝 --- */
+
+        /* '필수 항목' (*) CSS (v11.2에서 삭제됨) */
+
+        /* ⭐️ 1. (NEW!) '수정하기' 버튼 글자 어둡게 */
+        [data-theme="dark"] button[type="submit"].secondary {
+            color: var(--pico-primary-inverse); /* (어두운 글자색, 예: #11191f) */
+            background-color: var(--pico-secondary); /* (밝은 회색 배경) */
+            border-color: var(--pico-secondary);
+        }
+        [data-theme="dark"] button[type="submit"].secondary:hover {
+            color: var(--pico-primary-inverse);
+            background-color: var(--pico-secondary-hover);
+            border-color: var(--pico-secondary-hover);
+        }
+        /* ✅ 재사용 가능한 클래스: 글자색만 어둡게 변경 (배경/테두리 유지) */
+        .btn-dark-text {
+            color: #111 !important; /* 텍스트만 어둡게 */
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <form action="{{ url_for('update_log', log_id=log.index) }}" method="POST" autocomplete="off">
+            <article>
+                <header>
+                    <a href="{{ url_for('home') }}" role="button" class="secondary outline">
+                        &larr; 뒤로 가기 (취소)
+                    </a>
+                    <h2 style="margin-top: 1rem;">
+                        '{{ log.Name }}' 님 일지 수정하기
+                    </h2>
+                </header>
+
+                <div class="grid">
+                    <label>
+                        상담자 이름
+                        <input type="text" id="name" name="name" value="{{ log.Name }}" required>
+                    </label>
+                    <label for="phone">
+                        핸드폰 뒷번호
+                        <input type="tel" id="phone" name="phone" value="{{ log.PhoneLast4 }}" 
+                               pattern="[0-9]{4}" title="숫자 4자리를 입력하세요 (예: 1234)">
+                    </label>
+                </div>
+                
+                <label>
+                    상담 날짜 & 시간
+                    <input type="datetime-local" id="consult_datetime" name="consult_datetime" 
+                           value="{{ log.ConsultDateTime }}" required>
+                </label>
+
+                <fieldset>
+                    <legend>* 상담 주제 (중복 선택 가능)</legend>
+                    <div role="group">
+                        <label>
+                            <input type="checkbox" name="topic" value="연애" {% if '연애' in log.TopicList %}checked{% endif %}>
+                            연애
+                        </label>
+                        <label>
+                            <input type="checkbox" name="topic" value="금전" {% if '금전' in log.TopicList %}checked{% endif %}>
+                            금전
+                        </label>
+                        <label>
+                            <input type="checkbox" name="topic" value="진로" {% if '진로' in log.TopicList %}checked{% endif %}>
+                            진로
+                        </label>
+                        <label>
+                            <input type="checkbox" name="topic" value="이사" {% if '이사' in log.TopicList %}checked{% endif %}>
+                            이사
+                        </label>
+                        <label>
+                            <input type="checkbox" name="topic" value="건강" {% if '건강' in log.TopicList %}checked{% endif %}>
+                            건강
+                        </label>
+                    </div>
+                    <div class="other-topic-grid">
+                        <label>
+                            <input type="checkbox" name="topic" value="기타" {% if '기타' in log.TopicList %}checked{% endif %}>
+                            기타:
+                        </label>
+                        <input type="text" name="topic_other" value="{{ log.Topic_Other }}">
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>* 상담 시간</legend>
+                    <div role="group">
+                        <label>
+                            <input type="radio" name="consult_time" value="15분 이내" {% if log.ConsultTime == '15분 이내' %}checked{% endif %}>
+                            15분 이내
+                        </label>
+                        <label>
+                            <input type="radio" name="consult_time" value="30분 상담" {% if log.ConsultTime == '30분 상담' %}checked{% endif %}>
+                            30분 상담
+                        </label>
+                        <label>
+                            <input type="radio" name="consult_time" value="1시간 상담" {% if log.ConsultTime == '1시간 상담' %}checked{% endif %}>
+                            1시간 상담
+                        </label>
+                        <label>
+                            <input type="radio" name="consult_time" value="1시간 이상" {% if log.ConsultTime == '1시간 이상' %}checked{% endif %}>
+                            1시간 이상
+                        </label>
+                    </div>
+                </fieldset>
+                
+                <label for="content">상담 내용 (질문)</label>
+                <textarea id="content" name="content" rows="3">{{ log.Content }}</textarea>
+                
+                <label for="cards">카드 결과 (요약)</label>
+                <textarea id="cards" name="cards" rows="3">{{ log.Cards }}</textarea>
+                
+                <button type="submit" class="btn btn-save" style="width: 100%;">수정하기 ✅</button>
+            </article>
+        </form>
+    </main>
+</body>
+</html>
